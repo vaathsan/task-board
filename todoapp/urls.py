@@ -9,4 +9,5 @@ urlpatterns = [
     path('edit/<int:task_id>/', views.edit_task, name='edit_task'),
     path('signup/', views.signup, name='signup'),
     path('login/', views.login_view, name='login'),
+    path('update-category/<int:task_id>/', views.update_category, name='update_category'),
 ]

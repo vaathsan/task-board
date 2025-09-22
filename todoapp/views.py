@@ -3,6 +3,10 @@ from django.shortcuts import render, redirect, get_object_or_404
 from .models import Task
 from django.contrib.auth.models import User
 from django.contrib.auth import authenticate, login
+from django.views.decorators.csrf import csrf_exempt
+from django.http import JsonResponse
+import json
+
 
 def signup(request):
     if request.method == 'POST':
@@ -34,8 +38,9 @@ def home(request):
 def add_task(request):
     if request.method == 'POST':
         title = request.POST.get('title')
+        category = request.POST.get('category', 'today')
         if title:
-            Task.objects.create(title=title)
+            Task.objects.create(title=title, category=category, user=request.user)
     return redirect('home')
 
 def toggle_status(request, task_id):
@@ -58,17 +63,35 @@ def edit_task(request, task_id):
             return redirect('home')
     return render(request, 'todoapp/edit.html', {'task': task})
 
+@csrf_exempt
+def update_category(request, task_id):
+    if request.method == 'POST':
+        data = json.loads(request.body)
+        category = data.get('category')
+        task = Task.objects.get(id=task_id, user=request.user)
+        task.category = category
+        task.save()
+        return JsonResponse({'status': 'success'})
+
+
 @login_required
 def home(request):
-    tasks = Task.objects.filter(user=request.user).order_by('-created_at')
-    return render(request, 'todoapp/home.html', {'tasks': tasks})
+    tasks_today = Task.objects.filter(user=request.user, category='today')
+    tasks_week = Task.objects.filter(user=request.user, category='week')
+    tasks_later = Task.objects.filter(user=request.user, category='later')
+    return render(request, 'todoapp/home.html', {
+        'tasks_today': tasks_today,
+        'tasks_week': tasks_week,
+        'tasks_later': tasks_later,
+    })
 
 @login_required
 def add_task(request):
     if request.method == 'POST':
         title = request.POST.get('title')
+        category = request.POST.get('category', 'today')
         if title:
-            Task.objects.create(title=title, user=request.user)
+            Task.objects.create(title=title, category=category, user=request.user)
     return redirect('home')
 
 @login_required
@@ -93,3 +116,7 @@ def edit_task(request, task_id):
             task.save()
             return redirect('home')
     return render(request, 'todoapp/edit.html', {'task': task})
+
+from django.shortcuts import redirect, get_object_or_404
+from .models import Task
+

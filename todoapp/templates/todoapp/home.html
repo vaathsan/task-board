@@ -4,34 +4,177 @@
     <title>Get Things Done?</title>
     {% load static %}
     <link rel="stylesheet" href="{% static 'todoapp/style.css' %}">
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            function allowDrop(ev) {
+                ev.preventDefault();
+            }
+
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('dragstart', function(ev) {
+                ev.dataTransfer.setData("taskId", this.dataset.taskId);
+            });
+        });
+
+        function drop(ev, newCategory) {
+            ev.preventDefault();
+            const taskId = ev.dataTransfer.getData("taskId");
+
+            fetch(`/update-category/${taskId}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCSRFToken(),
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ category: newCategory })
+            }).then(() => {
+                location.reload(); 
+            });
+        }
+
+        function getCSRFToken() {
+            return document.querySelector('[name=csrfmiddlewaretoken]').value;
+        }
+
+    
+        window.allowDrop = allowDrop;
+        window.drop = drop;
+    });
+    </script>
+
 </head>
 <body>
+    <form method="POST" action="{% url 'logout' %}" class="logout-top">
+        {% csrf_token %}
+        <button type="submit" class="logout-button">Logout</button>
+    </form>
+
     <div class="container">
         <h1>Get Things Done?</h1>
-        <form method="POST" action="{% url 'add_task' %}">
-            {% csrf_token %}
-            <input type="text" name="title" placeholder="What is the task today?" required>
-            <button type="submit">Add Task</button>
-        </form>
 
-        <div class="logout-box">
-            <form method="POST" action="{% url 'logout' %}">
-                {% csrf_token %}
-                <button type="submit">Logout</button>
-            </form>
-        </div>
+        <div class="board">
 
-        {% for task in tasks %}
-            <div class="task {% if task.is_done %}done{% else %}pending{% endif %}">
-                <span>{{ task.title }}</span>
-                <div class="icons">
-                    <a href="{% url 'edit_task' task.id %}">✎</a>
-                    <a href="{% url 'delete_task' task.id %}">🗑</a>
-                </div>
+            <!-- Today Column -->
+            <div class="column" data-category="today" ondragover="allowDrop(event)" ondrop="drop(event, 'today')">
+                <h2>Today</h2>
+                {% for task in tasks_today %}
+                    <div class="card" draggable="true" data-task-id="{{ task.id }}">
+                        <span>{{ task.title }}</span>
+
+                        <!-- Move Task Form -->
+                        <form method="POST" action="{% url 'update_category' task.id %}" class="move-form">
+                            {% csrf_token %}
+                            <select name="category">
+                                <option value="today" {% if task.category == 'today' %}selected{% endif %}>Today</option>
+                                <option value="week" {% if task.category == 'week' %}selected{% endif %}>This Week</option>
+                                <option value="later" {% if task.category == 'later' %}selected{% endif %}>Later</option>
+                            </select>
+                        </form>
+
+                        <!-- Edit/Delete Icons -->
+                        <div class="icons">
+                            <form method="GET" action="{% url 'edit_task' task.id %}" style="display: inline;">
+                                <button type="submit" class="icon-button">✎ Edit</button>
+                            </form>
+                            <form method="POST" action="{% url 'delete_task' task.id %}" style="display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="icon-button">🗑 Delete</button>
+                            </form>
+                        </div>
+                    </div>
+                {% empty %}
+                    
+                    <form method="POST" action="{% url 'add_task' %}" class="add-card-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="category" value="today">
+                        <input type="text" name="title" placeholder="Add a new task..." required>
+                        <button type="submit">Add Card</button>
+                    </form>
+                {% endfor %}
             </div>
-        {% empty %}
-            <p>No tasks yet!</p>
-        {% endfor %}
+
+            <!-- This Week Column -->
+            <div class="column" data-category="week" ondragover="allowDrop(event)" ondrop="drop(event, 'week')">
+                <h2>This Week</h2>
+                {% for task in tasks_week %}
+                    <div class="card" draggable="true" data-task-id="{{ task.id }}">
+                        <span>{{ task.title }}</span>
+
+                        <form method="POST" action="{% url 'update_category' task.id %}" class="move-form">
+                            {% csrf_token %}
+                            <select name="category">
+                                <option value="today" {% if task.category == 'today' %}selected{% endif %}>Today</option>
+                                <option value="week" {% if task.category == 'week' %}selected{% endif %}>This Week</option>
+                                <option value="later" {% if task.category == 'later' %}selected{% endif %}>Later</option>
+                            </select>
+                        </form>
+
+                        <div class="icons">
+                            <form method="GET" action="{% url 'edit_task' task.id %}" style="display: inline;">
+                                <button type="submit" class="icon-button">✎ Edit</button>
+                            </form>
+                            <form method="POST" action="{% url 'delete_task' task.id %}" style="display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="icon-button">🗑 Delete</button>
+                            </form>
+                        </div>
+                    </div>
+                {% empty %}
+               
+                    <form method="POST" action="{% url 'add_task' %}" class="add-card-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="category" value="week">
+                        <input type="text" name="title" placeholder="Add a new task..." required>
+                        <button type="submit">Add Card</button>
+                    </form>
+                {% endfor %}
+            </div>
+
+            <!-- Later Column -->
+            <div class="column" data-category="later" ondragover="allowDrop(event)" ondrop="drop(event, 'later')">
+                <h2>Later</h2>
+                {% for task in tasks_later %}
+                    <div class="card" draggable="true" data-task-id="{{ task.id }}">
+                        <span>{{ task.title }}</span>
+
+                        <form method="POST" action="{% url 'update_category' task.id %}" class="move-form">
+                            {% csrf_token %}
+                            <select name="category">
+                                <option value="today" {% if task.category == 'today' %}selected{% endif %}>Today</option>
+                                <option value="week" {% if task.category == 'week' %}selected{% endif %}>This Week</option>
+                                <option value="later" {% if task.category == 'later' %}selected{% endif %}>Later</option>
+                            </select>
+                            
+                        </form>
+
+                        <div class="icons">
+                            <form method="GET" action="{% url 'edit_task' task.id %}" style="display: inline;">
+                                <button type="submit" class="icon-button">✎ Edit</button>
+                            </form>
+                            <form method="POST" action="{% url 'delete_task' task.id %}" style="display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="icon-button">🗑 Delete</button>
+                            </form>
+                        </div>
+                    </div>
+                {% empty %}
+                    
+                    <form method="POST" action="{% url 'add_task' %}" class="add-card-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="category" value="later">
+                        <input type="text" name="title" placeholder="Add a new task..." required>
+                        <button type="submit">Add Card</button>
+                    </form>
+                {% endfor %}
+            </div>
+
+        </div>
     </div>
+<script>
+    document.querySelectorAll('.column').forEach(col => {
+        col.addEventListener('dragenter', () => col.classList.add('drag-over'));
+        col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+    });
+</script>
 </body>
 </html>
